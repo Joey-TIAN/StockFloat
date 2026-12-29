@@ -16,6 +16,12 @@ namespace StockFloat
         public int Interval = 2, Alpha = DefaultAlpha, ContentAlpha = DefaultContentAlpha, Hotkey = 0, MiniCount = 1;
         public bool Pin = true, Light, Mini, Daily, GreenUp, HoverOnly;
         public bool OpeningReminder, Numbered, ShowSignals;
+        public bool ShowPrice=true, ShowPercent=true, ShowCode=true, ShowLine=true;
+        public string LineColor="auto";
+        public static bool ValidColor(string value)
+        {
+            return value=="auto" || (value!=null && System.Text.RegularExpressions.Regex.IsMatch(value,@"\A#[0-9a-fA-F]{6}\z"));
+        }
         public int LastOpeningDate;
         public double Left = double.NaN, Top = double.NaN;
         public string Mode = "MA";
@@ -46,6 +52,7 @@ namespace StockFloat
             Alpha = Math.Max(0, Math.Min(100, Alpha));
             ContentAlpha = Math.Max(0, Math.Min(100, ContentAlpha));
             MiniCount = Math.Max(1, Math.Min(MaxMini, MiniCount));
+            if (!ValidColor(LineColor)) LineColor="auto";
         }
     }
 
@@ -64,9 +71,9 @@ namespace StockFloat
             catch { return new T(); }
         }
         // A profile patch must fail on unreadable data instead of replacing it with defaults.
-        public static T Read<T>(string name) where T : class, new()
+        public static T Read<T>(string name,string directory=null) where T : class, new()
         {
-            using (var reader = XmlReader.Create(Path.Combine(Folder, name + ".xml"),
+            using (var reader = XmlReader.Create(Path.Combine(directory ?? Folder, name + ".xml"),
                 new XmlReaderSettings { XmlResolver = null, DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 3000000 }))
                 return (T)new XmlSerializer(typeof(T)).Deserialize(reader);
         }

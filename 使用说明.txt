@@ -1,4 +1,4 @@
-﻿浮光行情 1.6.0  |  Windows
+﻿浮光行情 1.7.0  |  Windows
 
 首次运行
   项目主页 https://github.com/Joey-TIAN/StockFloat
@@ -6,6 +6,14 @@
   如果旧版正在运行，请先右击托盘图标选择「退出浮光」，再打开新版。
   两版共用自选、窗口位置和偏好设置，文件位于 %LOCALAPPDATA%\StockFloat。
   单击托盘图标可显示或隐藏，右击图标可退出。
+
+独立安装与定制
+  从 GitHub 获取源码，进入含 Deploy.ps1 的目录。在 PowerShell 中运行
+  .\Deploy.ps1 -Instance lilac -Config .\examples\lilac.json
+  即可得到三行编号和淡紫色走势的独立版。按 F8 隐藏或恢复。若快捷键冲突，请从托盘更换。
+  程序名 StockFloat.lilac.exe，数据目录 %LOCALAPPDATA%\StockFloat.lilac，与默认版分开。
+  希望首次安装时复制默认自选可加 -CopyWatchlist。以后更新使用同一实例名和 -Restart。
+  迷你窗的价格、涨跌幅、代码、走势线和颜色都可以在 JSON 中设置，详见 docs/customize.md。
 
 开机自启与开盘提醒
   点击顶部滑杆图标打开「偏好设置」。两个开关默认关闭，可单独使用。

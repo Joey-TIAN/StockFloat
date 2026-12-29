@@ -231,6 +231,18 @@ namespace StockFloat
             IconButton("expand",243,23,ToggleMini,"展开行情   Ctrl + M");
             IconButton("hide",274,22,Conceal,HideHint);
         }
+        string cachedColor;
+        SolidColorBrush lineBrush;
+        SolidColorBrush MiniLineColor(SolidColorBrush automatic)
+        {
+            if(opt.LineColor=="auto") return automatic;
+            if(cachedColor!=opt.LineColor)
+            {
+                lineBrush=Hex(Convert.ToInt32(opt.LineColor.Substring(1),16));
+                cachedColor=opt.LineColor;
+            }
+            return lineBrush;
+        }
         void MiniRow(Ticker t, int top, bool multi)
         {
             var q=t.Last;
@@ -238,43 +250,51 @@ namespace StockFloat
             bool numbered=opt.Numbered, warn=Warn(t);
             string id=(Array.IndexOf(opt.Symbols,t.Code)+1).ToString("00");
             var advice=opt.ShowSignals && !numbered ? Assess(t,bars,opt.Mode) : null;
-            string hint=numbered ? id+"  ·  "+State(t)+(q==null ? "" : "  "+q.Time.ToString("MM/dd HH:mm:ss")) : QuoteHint(t);
+            string hint=numbered ? id+"  ·  "+State(t)+(q==null ? "" : "  "+q.Time.ToString("MM/dd HH:mm:ss"))
+                : (q==null && !opt.ShowCode ? State(t) : QuoteHint(t));
             if (advice!=null) hint+="\n"+PeriodLabel(t)+"  ·  "+opt.Mode+"  ·  "+advice.Title+"\n"+advice.Reason+"\n"+advice.Detail;
             hint+="\n滚轮切换自选，双击展开";
             bool over=Zone(1,top,multi ? 289 : 223,MiniRowHeight,null,hint,Cursors.SizeAll);
             if (over && multi) Box(5,top+1,282,MiniRowHeight-2,6,Tint(.05));
-            int right=multi ? 277 : 222, x0=multi ? 114 : 99, span=multi ? 81 : 51;
-            if (numbered) { x0=multi ? 62 : 51; span=multi ? 131 : 86; }
-            int labelY=top+(numbered ? 21 : 12);
-            Dot(12,labelY,2.5,warn ? Gold : t==feed.Current ? Accent : Muted);
-            Txt(numbered ? id : NameOf(t),21,labelY,13.5,Ink,true,0,x0-25);
-            if(!numbered)
+            bool showPrice=!numbered && opt.ShowPrice;
+            bool figures=showPrice || opt.ShowPercent;
+            bool simple=numbered && !figures;
+            int right=multi ? 277 : 222;
+            int x0=simple ? 48 : numbered ? (multi ? 62 : 51) : (multi ? 114 : 99);
+            int span=right-x0-(figures ? (multi ? 82 : 72) : 0);
+            int labelY=top+(numbered || (!warn && advice==null && !opt.ShowCode) ? 21 : 12);
+            if(!simple) Dot(12,labelY,2.5,warn ? Gold : t==feed.Current ? Accent : Muted);
+            if(numbered) Txt(id,simple ? 14 : 21,labelY,13.5,warn ? Gold : Ink,true,0,29);
+            else
             {
+                string name=NameOf(t);
+                if(!opt.ShowCode && q==null && !catalog.Items.ContainsKey(t.Code)) name="自选 "+id;
+                Txt(name,21,labelY,13.5,Ink,true,0,x0-25);
                 if(warn) Txt(State(t),21,top+30,11.5,Gold,true,0,x0-23);
                 else if(advice!=null) MiniSignal(advice,top,x0-23);
-                else Txt(CodeText(t.Code),21,top+30,11,Muted,false,0,x0-23);
+                else if(opt.ShowCode) Txt(CodeText(t.Code),21,top+30,11,Muted,false,0,x0-23);
             }
-            var color=numbered ? (warn ? Gold : Accent) : Gain(q);
             bool full=multi || numbered;
-            if (bars.Count>1)
+            if (opt.ShowLine && bars.Count>1)
             {
+                var color=MiniLineColor(numbered ? (warn ? Gold : Accent) : Gain(q));
                 int n=bars.Count, start=opt.Daily ? Math.Max(0,n-55) : 0;
                 double lo=bars.Skip(start).Min(p=>p.Close), hi=bars.Skip(start).Max(p=>p.Close);
                 Func<int,double> x=i=>x0+(double)span*(i-start)/(n-1-start);
                 Func<double,double> y=v=>top+(full ? 32 : 20)-(full ? 22 : 14)*(hi==lo ? .5 : (v-lo)/(hi-lo));
-                Plot(start,n,x,y,i=>bars[i].Close,color,1.4);
-                Dot(x(n-1),y(bars[n-1].Close),2,color);
+                Plot(start,n,x,y,i=>bars[i].Close,color,simple ? 1.65 : 1.4);
+                if(!simple) Dot(x(n-1),y(bars[n-1].Close),2,color);
             }
-            else Txt(t.HistoryBusy ? "加载中" : "暂无走势",x0+span/2.0,top+(full ? 21 : 13),10.5,Muted,false,1);
+            else if (opt.ShowLine && !simple) Txt(t.HistoryBusy ? "加载中" : "暂无走势",x0+span/2.0,top+(full ? 21 : 13),10.5,Muted,false,1);
             if(numbered)
             {
-                Txt(warn ? State(t) : Percent(q),right,top+21,warn ? 11.5 : 14,warn ? Gold : Ink,true,-1,74);
+                if(opt.ShowPercent) Txt(warn ? State(t) : Percent(q),right,top+21,warn ? 11.5 : 14,warn ? Gold : Ink,true,-1,74);
                 return;
             }
             if(!multi && q!=null)
                 Txt(q.Time.ToString(Trading.Active(Trading.Now) && !Warn(t) ? "HH:mm:ss" : "MM/dd"),x0+span/2.0,top+30,10.5,Muted,false,1);
-            Txt(Price(q),right,top+12,15,Ink,true,-1,70);
-            Txt(Percent(q),right,top+30,12.5,Gain(q),true,-1,70);
+            if(showPrice) Txt(Price(q),right,top+(opt.ShowPercent ? 12 : 21),15,Ink,true,-1,70);
+            if(opt.ShowPercent) Txt(Percent(q),right,top+(showPrice ? 30 : 21),12.5,Gain(q),true,-1,70);
         }
         void MiniSignal(Guidance advice, int top, int width)
         {

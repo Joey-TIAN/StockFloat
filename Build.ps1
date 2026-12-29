@@ -33,7 +33,7 @@ try {
     Invoke-FloatCompiler @refs /target:winexe '/resource:LICENSE,StockFloat.LICENSE' /win32icon:build\StockFloat.ico "/out:$release\StockFloat.exe" *.cs
     Copy-Item -LiteralPath '使用说明.txt','LICENSE' -Destination $release -Force
     if ($Test -or $Live -or $Native) {
-        $profileSources = @('Models.cs','Data.cs','Market.cs','tools\ProfileTool.cs')
+        $profileSources = @('AppInstance.cs','Models.cs','Data.cs','Market.cs','tools\ProfileTool.cs')
         Invoke-FloatCompiler /nowarn:0649 /r:System.Web.Extensions.dll /out:build\ProfileTool.exe @profileSources
         Invoke-FloatCompiler /nowarn:0649 /r:System.Web.Extensions.dll /main:StockFloat.ProfileTests /out:build\ProfileTests.exe @profileSources tests\ProfileTests.cs
         Invoke-FloatCheck .\build\ProfileTests.exe
@@ -48,7 +48,7 @@ try {
         Invoke-FloatCompiler /nowarn:0649 /r:System.Web.Extensions.dll /out:build\MarketTests.exe Models.cs Market.cs tests\MarketTests.cs
         if ($Live) { Invoke-FloatCheck .\build\MarketTests.exe --live }
         else { Invoke-FloatCheck .\build\MarketTests.exe }
-        Invoke-FloatCompiler @refs /define:VISUAL_TEST /main:StockFloat.Desk /win32icon:build\StockFloat.ico /out:build\VisualTests.exe *.cs tests\VisualTests.cs tests\Preview.cs
+        Invoke-FloatCompiler @refs /define:VISUAL_TEST /main:StockFloat.Desk /win32icon:build\StockFloat.ico /out:build\VisualTests.exe *.cs tools\ProfileTool.cs tests\VisualTests.cs tests\Preview.cs
         Invoke-FloatCheck .\build\VisualTests.exe --offline
         if ($Live) { Invoke-FloatCheck .\build\VisualTests.exe --live }
         if ($Native) {

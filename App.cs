@@ -20,17 +20,21 @@ namespace StockFloat
         public static void Main(string[] args)
         {
             bool startup = args.Contains(StartupShortcut.Argument,StringComparer.OrdinalIgnoreCase);
+            var instance=AppInstance.Current;
+            LocalStore.Folder=instance.Folder;
             bool first;
-            using (var mutex = new Mutex(true, @"Local\StockFloat.Desktop.v1", out first))
-            using (var reveal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\StockFloat.Reveal.v1"))
+            using (var mutex = new Mutex(true, instance.MutexName, out first))
+            using (var reveal = new EventWaitHandle(false, EventResetMode.AutoReset, instance.RevealName))
             using (var stop = new EventWaitHandle(false, EventResetMode.AutoReset,
-                @"Local\StockFloat.Exit." + System.Diagnostics.Process.GetCurrentProcess().Id))
+                instance.ExitName(System.Diagnostics.Process.GetCurrentProcess().Id)))
             {
                 if (!first) { if (!startup) reveal.Set(); return; }
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                 ServicePointManager.DefaultConnectionLimit = 6;
                 var app = new Application();
                 var settings = LocalStore.Load<Preferences>("settings");
+                if (instance.Named && !System.IO.File.Exists(System.IO.Path.Combine(instance.Folder,"settings.xml")))
+                    settings.Hotkey=3;
                 settings.Check();
                 var desk = new Desk(settings);
                 var wait = ThreadPool.RegisterWaitForSingleObject(reveal, (s,t) =>
@@ -92,7 +96,7 @@ namespace StockFloat
             opt = options;
             startupLink = startup ?? StartupShortcut.ForCurrentUser();
             feed = new Feed(opt);
-            Title = "浮光行情";
+            Title = AppInstance.Current.Title;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -173,7 +177,7 @@ namespace StockFloat
             menu.Items.Add("偏好设置", null, (s,a) => { Reveal(); Page("settings"); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出浮光", null, (s,a) => Close());
-            tray = new Forms.NotifyIcon { Icon = icon, ContextMenuStrip = menu, Text = "浮光行情 · 单击显示或隐藏", Visible = true };
+            tray = new Forms.NotifyIcon { Icon = icon, ContextMenuStrip = menu, Text = Title+" · 单击显示或隐藏", Visible = true };
             tray.MouseClick += (s,a) => { if (a.Button == Forms.MouseButtons.Left) Toggle(); };
             StartReminder();
         }
@@ -192,12 +196,19 @@ namespace StockFloat
                 Notify("自启设置未生效，请检查启动文件夹权限",4);
             Redraw();
         }
+        EventWaitHandle hotkeyBusy;
         void ConfigureKey()
         {
+            if (hotkeyBusy!=null) { hotkeyBusy.Dispose(); hotkeyBusy=null; }
             if (registered) UnregisterHotKey(handle,HotId);
             registered = opt.Hotkey != 3 && RegisterHotKey(handle, HotId,
                 0x4000u | (opt.Hotkey == 0 ? 3u : opt.Hotkey == 1 ? 1u : 0u), opt.Hotkey == 2 ? 0x77u : 0x51u);
-            if (opt.Hotkey != 3 && !registered) Notify("快捷键被占用，可在设置中更换", 5);
+            if (opt.Hotkey != 3 && !registered)
+            {
+                hotkeyBusy=new EventWaitHandle(true,EventResetMode.ManualReset,
+                    @"Local\StockFloat.HotkeyBusy."+System.Diagnostics.Process.GetCurrentProcess().Id);
+                Notify("快捷键被占用，可在设置中更换", 5);
+            }
         }
         IntPtr HandleMessage(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
@@ -228,6 +239,7 @@ namespace StockFloat
             HideCue();
             feed.Enabled = false;
             if (registered) UnregisterHotKey(handle,HotId);
+            if (hotkeyBusy!=null) hotkeyBusy.Dispose();
             if (tray != null) { tray.Visible = false; tray.Dispose(); menu.Dispose(); }
             if (icon != null) icon.Dispose();
             Save();

@@ -26,7 +26,7 @@ namespace StockFloat
             if (index<0) throw new InvalidDataException(key+" must be one of "+String.Join(", ",choices));
             return index;
         }
-        internal static void Merge(Preferences p,string json)
+        internal static void Merge(Preferences p,string json,bool copyWatchlist=false)
         {
             var patch=new JavaScriptSerializer {MaxJsonLength=16384,RecursionLimit=8}
                 .DeserializeObject(json) as Dictionary<string,object>;
@@ -38,6 +38,7 @@ namespace StockFloat
                 switch(key)
                 {
                     case "symbols":
+                        if(copyWatchlist) throw new InvalidDataException("Choose symbols or -CopyWatchlist, not both.");
                         var array=v as object[];
                         if (array==null || array.Length==0 || array.Length>Preferences.Capacity)
                             throw new InvalidDataException("symbols requires 1 to 40 quoted codes");
@@ -50,6 +51,14 @@ namespace StockFloat
                     case "mini": p.Mini=Flag(key,v); break;
                     case "rows": p.MiniCount=Number(key,v,1,Preferences.MaxMini); break;
                     case "numbered": p.Numbered=Flag(key,v); break;
+                    case "showCode": p.ShowCode=Flag(key,v); break;
+                    case "showPrice": p.ShowPrice=Flag(key,v); break;
+                    case "showPercent": p.ShowPercent=Flag(key,v); break;
+                    case "showLine": p.ShowLine=Flag(key,v); break;
+                    case "lineColor":
+                        if(!Preferences.ValidColor(v as string)) throw new InvalidDataException("lineColor requires auto or #RRGGBB");
+                        p.LineColor=(string)v;
+                        break;
                     case "hoverOnly": p.HoverOnly=Flag(key,v); break;
                     case "signals": p.ShowSignals=Flag(key,v); break;
                     case "pin": p.Pin=Flag(key,v); break;
@@ -67,12 +76,23 @@ namespace StockFloat
             }
             p.Check();
         }
-        internal static void Apply(string json)
+        internal static void Apply(string json,bool named=false,string copyFrom=null,bool checkOnly=false)
         {
             var file=Path.Combine(LocalStore.Folder,"settings.xml");
             bool exists=File.Exists(file);
-            var p=exists ? LocalStore.Read<Preferences>("settings") : new Preferences();
-            Merge(p,json);
+            var p=exists && !checkOnly ? LocalStore.Read<Preferences>("settings") : new Preferences {Hotkey=named ? 3 : 0};
+            if(copyFrom!=null)
+            {
+                if(!named || exists) throw new InvalidDataException("-CopyWatchlist requires a new named instance with no existing settings.");
+                if(!File.Exists(Path.Combine(copyFrom,"settings.xml"))) throw new InvalidDataException("No default watchlist found. Omit -CopyWatchlist to use examples.");
+                var original=LocalStore.Read<Preferences>("settings",copyFrom);
+                original.Check();
+                p.Symbols=original.Symbols;
+                p.Selected=original.Selected;
+            }
+            if(json!=null) Merge(p,json,copyFrom!=null);
+            else p.Check();
+            if(checkOnly) return;
             if(exists) File.Copy(file,file+".before-profile",true);
             if(!LocalStore.Save("settings",p)) throw new IOException("Could not save settings");
         }
@@ -80,18 +100,26 @@ namespace StockFloat
         {
             try
             {
-                if (args.Length!=2 || (args[0]!="check" && args[0]!="apply"))
-                    throw new ArgumentException("Usage: ProfileTool.exe check|apply path.json");
-                if(new FileInfo(args[1]).Length>65536) throw new InvalidDataException("Profile file is too large");
-                string json=File.ReadAllText(args[1],new UTF8Encoding(false,true));
-                if(args[0]=="check") Merge(new Preferences(),json);
+                if (args.Length<2 || args.Length>4 || (args.Length==4 && args[3]!="--copy-watchlist") ||
+                    (args[0]!="check" && args[0]!="apply"))
+                    throw new ArgumentException("Usage: ProfileTool.exe check|apply path.json [StockFloat.name] [--copy-watchlist]");
+                var instance=new AppInstance(args.Length>=3 ? args[2] : AppInstance.DefaultName);
+                string copyFrom=args.Length==4 ? new AppInstance(AppInstance.DefaultName).Folder : null;
+                LocalStore.Folder=instance.Folder;
+                string json=null;
+                if(args[1]!="-" || copyFrom==null)
+                {
+                    if(new FileInfo(args[1]).Length>65536) throw new InvalidDataException("Profile file is too large");
+                    json=File.ReadAllText(args[1],new UTF8Encoding(false,true));
+                }
+                if(args[0]=="check") Apply(json,instance.Named,copyFrom,true);
                 else
                 {
                     bool first;
-                    using (var guard=new System.Threading.Mutex(true,@"Local\StockFloat.Desktop.v1",out first))
+                    using (var guard=new System.Threading.Mutex(true,instance.MutexName,out first))
                     {
                         if(!first) throw new IOException("Exit StockFloat from the tray before applying a profile.");
-                        Apply(json);
+                        Apply(json,instance.Named,copyFrom);
                     }
                 }
                 Console.WriteLine("Profile {0} OK",args[0]);

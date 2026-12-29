@@ -8,9 +8,9 @@ Windows 桌面悬浮窗 · 沪深京 A 股、场内 ETF 和常用指数 · 单�
 
 [下载 Windows 版](https://github.com/Joey-TIAN/StockFloat/releases/latest)　·　[交给 Agent](#交给-agent)　·　[配置速查](docs/customize.md)　·　[使用手册](docs/guide.md)
 
-<img src="docs/images/compact.png" width="330" alt="三行自选，显示名称、走势与价格">　<img src="docs/images/numbered.png" width="330" alt="编号迷你窗，只保留序号、走势与涨跌幅">
+<img src="docs/images/compact.png" width="330" alt="三行自选，显示名称、走势与价格">　<img src="docs/images/lilac.png" width="330" alt="三行编号和淡紫色走势线">
 
-<sub>同一组模拟行情。左边显示名称和价格，右边只留编号、走势和涨跌幅。</sub>
+<sub>同一组模拟行情。右边的淡紫色三行窗只用一份 JSON 配置，两个版本可同时运行。</sub>
 
 </div>
 
@@ -28,13 +28,13 @@ Windows 桌面悬浮窗 · 沪深京 A 股、场内 ETF 和常用指数 · 单�
 帮我部署 https://github.com/Joey-TIAN/StockFloat 。迷你窗同时看三只，用编号代替名称，只在鼠标移入时显示，F8 隐藏或恢复。改好后启动，告诉我窗口在哪里。
 ```
 
-也可以直接提出需要改代码的想法。
+想要右图的样子，还想保留旧版，就发这一句。
 
 ```text
-基于 https://github.com/Joey-TIAN/StockFloat 在本机改一个版本。编号迷你窗只画走势，去掉涨跌幅，把空间留给线条。保留旧报价和断网提醒。先跑离线测试给我看效果，再部署。
+帮我从 https://github.com/Joey-TIAN/StockFloat 单独装一份并打开，保留原版和设置，迷你窗显示三行，每行只留编号和淡紫色走势线，F8 隐藏或恢复。
 ```
 
-Agent 可以通过 [JSON 配置](docs/customize.md) 调整常用选项，也能直接修改源码。电脑上已有副本时，先让它检查本地改动。只有云端执行环境的 Agent 可以帮你准备代码，无法把窗口直接显示在你的桌面。
+这句话对应 [lilac.json](examples/lilac.json)。在源码目录运行 `.\Deploy.ps1 -Instance lilac -Config .\examples\lilac.json`。如果希望首次安装时沿用默认版自选，再加 `-CopyWatchlist`。改动超过 [配置表](docs/customize.md) 的范围，Agent 也可以修改源码。仅在云端运行的 Agent 无法直接打开电脑上的窗口。
 
 ## 双击就能用
 
@@ -62,10 +62,12 @@ Agent 可以通过 [JSON 配置](docs/customize.md) 调整常用选项，也能�
 
 ## 自己构建
 
-在 Windows PowerShell 或 PowerShell 7 中执行。使用系统自带的 C# 编译器，无需 Visual Studio、NuGet、Python 或 API Key。
+在 Windows PowerShell 5.1 或 PowerShell 7 中执行。使用系统自带的 C# 编译器，无需 Visual Studio、NuGet、Python 或 API Key。
+
+**获取源码**　下载并检查独立脚本 [Get-StockFloat.ps1](https://github.com/Joey-TIAN/StockFloat/releases/latest/download/Get-StockFloat.ps1)（[查看源码](Get-StockFloat.ps1)）。脚本优先使用 Git。若 Git 缺失、超时或连接失败，会自动重试 GitHub 官方 ZIP。目标目录已存在时会停止以保护本地改动。也可直接下载 [源码 ZIP](https://codeload.github.com/Joey-TIAN/StockFloat/zip/refs/heads/main)，解压后进入含 `Deploy.ps1` 的目录。
 
 ```powershell
-git clone https://github.com/Joey-TIAN/StockFloat.git
+.\Get-StockFloat.ps1 -Destination .\StockFloat
 Set-Location StockFloat
 .\Deploy.ps1
 ```
@@ -74,6 +76,8 @@ Set-Location StockFloat
 
 | 命令 | 效果 |
 | --- | --- |
+| `.\Deploy.ps1 -Instance lilac -Config .\examples\lilac.json -VerifyOnly` | 只生成模拟预览 `build\views\profile.png` 并测试，跳过安装 |
+| `.\Deploy.ps1 -Instance lilac -Config .\examples\lilac.json -Restart` | 安装或更新淡紫色独立版，保留默认版运行状态 |
 | `.\Deploy.ps1 -Config .\examples\numbered.json -Restart` | 三行编号版，保留自选。只会请求本安装目录的实例正常退出 |
 | `.\Deploy.ps1 -Config .\examples\standard.json -Restart` | 恢复常规窗口、可见度和默认快捷键 |
 | `.\Deploy.ps1 -VerifyOnly` | 编译、离线测试，生成模拟截图。跳过安装和启动 |
@@ -84,7 +88,7 @@ Set-Location StockFloat
 ## 数据与边界
 
 - 行情由本机直接向腾讯、新浪和东方财富请求。首次打开自选管理时，如缺少完整目录，会尝试从巨潮资讯和上交所下载到本机。失败时仍可输入完整证券代码。详见 [数据来源与延迟](docs/guide.md#行情与延迟)。
-- 自选、偏好和缓存保存在 `%LOCALAPPDATA%\StockFloat`。无注册、交易账户或下单功能。开机自启、开盘提醒、持仓参考默认关闭。
+- 自选、偏好和缓存保存在 `%LOCALAPPDATA%\StockFloat`。独立版另存为 `StockFloat.实例名`。无注册、交易账户或下单功能。开机自启、开盘提醒、持仓参考默认关闭。
 - 数据可能延迟或缺失。持仓参考基于未经收益回测的技术规则，未考虑你的持仓成本和风险承受能力，仅供技术交流。
 - 代码按 [MIT](LICENSE) 发布。第三方行情和证券目录的使用受各自提供方的条款约束。
 

@@ -1,0 +1,13 @@
+{
+  "mini": true,
+  "rows": 3,
+  "numbered": true,
+  "showLine": true,
+  "showPercent": false,
+  "lineColor": "#C9B5FF",
+  "hoverOnly": false,
+  "background": 92,
+  "content": 100,
+  "light": false,
+  "hotkey": "F8"
+}

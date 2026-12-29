@@ -643,10 +643,25 @@ namespace StockFloat
                 testStartup=Path.Combine(output,"启动测试 "+Guid.NewGuid().ToString("N"));
                 var app=new Application();
                 var pref=new Preferences { OpeningReminder=login, LastOpeningDate=login ? OpeningSchedule.DateKey(Trading.Now) : 0 };
+                bool profile=args.Length==2 && args[0]=="--profile";
+                if(profile)
+                {
+                    ProfileTool.Merge(pref,File.ReadAllText(args[1]));
+                    // Keep personal symbols out of screenshots, even for a profile containing a watchlist.
+                    string[] sample={"sh000001","sz399001","sz399006","sh000300","sh000905","sh000016","sh000688","sh000852"};
+                    pref.Symbols=sample.Take(Math.Max(4,pref.MiniCount)).ToArray();
+                    pref.Selected=null;
+                }
                 if (login) pref.Symbols=new string[0];
                 pref.Check();
                 var view=new Desk(pref,new StartupShortcut(testStartup,System.Reflection.Assembly.GetExecutingAssembly().Location));
-                if(login)
+                if(profile)
+                {
+                    view.SeedMarket();
+                    view.SetPointerInside(true);
+                    view.Image("profile");
+                }
+                else if(login)
                 {
                     app.Startup+=(s,a)=>view.ExerciseLogin();
                     Program.Run(app,view,true);

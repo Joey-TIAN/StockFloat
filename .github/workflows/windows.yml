@@ -19,6 +19,9 @@ jobs:
       - name: Install and test with Windows PowerShell 5.1
         shell: powershell
         run: |
+          $protected = $false
+          try { .\Get-StockFloat.ps1 -Destination . } catch { $protected = $_.Exception.Message -like 'Destination exists*' }
+          if (!$protected) { throw 'Source fetch must protect existing directories' }
           .\Deploy.ps1 -Config .\examples\numbered.json -NoStart
           $root = [Environment]::GetFolderPath('LocalApplicationData')
           $exe = Join-Path $root 'Programs\StockFloat\StockFloat.exe'
@@ -29,13 +32,33 @@ jobs:
           if ($settings.Preferences.Numbered -ne 'true' -or $settings.Preferences.MiniCount -ne '3') {
             throw 'Numbered profile was not applied'
           }
-      - name: Verify update and preserve settings with PowerShell 7
+      - name: Install alongside a running copy and check isolation
         shell: pwsh
         run: |
           $root = [Environment]::GetFolderPath('LocalApplicationData')
           $exe = Join-Path $root 'Programs\StockFloat\StockFloat.exe'
           $app = Start-Process -FilePath $exe -ArgumentList '--startup' -WindowStyle Hidden -PassThru
           if (!$app.WaitForInputIdle(15000) -or $app.HasExited) { throw 'Tray launch failed' }
+          $original = Join-Path $root 'StockFloat\settings.xml'
+          $before = (Get-FileHash -LiteralPath $original).Hash
+          .\Deploy.ps1 -Instance Lilac -CopyWatchlist -Config .\examples\lilac.json -NoStart
+          if ($app.HasExited -or (Get-FileHash -LiteralPath $original).Hash -ne $before) { throw 'Default installation changed' }
+          $second = Join-Path $root 'Programs\StockFloat.lilac\StockFloat.lilac.exe'
+          $config = Join-Path $root 'StockFloat.lilac\settings.xml'
+          [xml]$named = Get-Content -LiteralPath $config -Raw -Encoding UTF8
+          if ($named.Preferences.ShowPercent -ne 'false' -or $named.Preferences.LineColor -ne '#C9B5FF' -or $named.Preferences.Hotkey -ne '2') {
+            throw 'Custom options were not saved'
+          }
+          if ((Get-FileHash build\views\profile.png).Hash -ne (Get-FileHash build\views\lilac.png).Hash) {
+            throw 'Config preview differs from expected lilac view'
+          }
+          $aux = Start-Process -FilePath $second -ArgumentList '--startup' -WindowStyle Hidden -PassThru
+          if (!$aux.WaitForInputIdle(15000) -or $aux.HasExited) { throw 'Named instance not running' }
+          $keep = (Get-FileHash -LiteralPath $config).Hash
+          .\Deploy.ps1 -Instance lilac -Restart -NoStart
+          if (!$aux.HasExited -or $app.HasExited -or (Get-FileHash -LiteralPath $config).Hash -ne $keep) {
+            throw 'Named update interfered with other instance or lost settings'
+          }
           .\Deploy.ps1 -Restart -NoStart
           if (!$app.HasExited) { throw 'Previous tray instance did not exit' }
           [xml]$settings = Get-Content -LiteralPath (Join-Path $root 'StockFloat\settings.xml') -Raw -Encoding UTF8

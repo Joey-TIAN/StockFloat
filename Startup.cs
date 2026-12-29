@@ -41,7 +41,7 @@ namespace StockFloat
             else if (!enabled && before==StartupState.On) File.Delete(LinkPath);
             return Read();
         }
-        internal string LinkPath { get { return Path.Combine(folder,"StockFloat.lnk"); } }
+        internal string LinkPath { get { return Path.Combine(folder,AppInstance.FromExe(exe).Name+".lnk"); } }
         StartupState Access(bool write)
         {
             if (String.IsNullOrWhiteSpace(folder)) return StartupState.Unavailable;
