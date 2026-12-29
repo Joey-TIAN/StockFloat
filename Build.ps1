@@ -30,7 +30,7 @@ try {
     }
     Invoke-FloatCompiler /r:System.Drawing.dll /out:build\BrandIcon.exe tools\BrandIcon.cs
     Invoke-FloatCheck .\build\BrandIcon.exe build\StockFloat.ico
-    Invoke-FloatCompiler @refs /target:winexe /resource:LICENSE,StockFloat.LICENSE /win32icon:build\StockFloat.ico "/out:$release\StockFloat.exe" *.cs
+    Invoke-FloatCompiler @refs /target:winexe '/resource:LICENSE,StockFloat.LICENSE' /win32icon:build\StockFloat.ico "/out:$release\StockFloat.exe" *.cs
     Copy-Item -LiteralPath '使用说明.txt','LICENSE' -Destination $release -Force
     if ($Test -or $Live -or $Native) {
         $profileSources = @('Models.cs','Data.cs','Market.cs','tools\ProfileTool.cs')
