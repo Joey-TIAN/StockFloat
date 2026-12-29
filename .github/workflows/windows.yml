@@ -1,0 +1,46 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install and test with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          .\Deploy.ps1 -Config .\examples\numbered.json -NoStart
+          $root = [Environment]::GetFolderPath('LocalApplicationData')
+          $exe = Join-Path $root 'Programs\StockFloat\StockFloat.exe'
+          if ((Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath .\dist\StockFloat\StockFloat.exe).Hash) {
+            throw 'Installed executable differs from local build'
+          }
+          [xml]$settings = Get-Content -LiteralPath (Join-Path $root 'StockFloat\settings.xml') -Raw -Encoding UTF8
+          if ($settings.Preferences.Numbered -ne 'true' -or $settings.Preferences.MiniCount -ne '3') {
+            throw 'Numbered profile was not applied'
+          }
+      - name: Verify update and preserve settings with PowerShell 7
+        shell: pwsh
+        run: |
+          $root = [Environment]::GetFolderPath('LocalApplicationData')
+          $exe = Join-Path $root 'Programs\StockFloat\StockFloat.exe'
+          $app = Start-Process -FilePath $exe -ArgumentList '--startup' -WindowStyle Hidden -PassThru
+          if (!$app.WaitForInputIdle(15000) -or $app.HasExited) { throw 'Tray launch failed' }
+          .\Deploy.ps1 -Restart -NoStart
+          if (!$app.HasExited) { throw 'Previous tray instance did not exit' }
+          [xml]$settings = Get-Content -LiteralPath (Join-Path $root 'StockFloat\settings.xml') -Raw -Encoding UTF8
+          if ($settings.Preferences.Numbered -ne 'true') { throw 'Existing preferences were lost' }
+          if (!(Test-Path -LiteralPath (Join-Path $root 'Programs\StockFloat\StockFloat.exe.previous'))) {
+            throw 'No backup on update'
+          }
+          git diff --exit-code
